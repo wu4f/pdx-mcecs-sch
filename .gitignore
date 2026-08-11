@@ -1,0 +1,12 @@
+# Build artifact: rebuilt from the spreadsheet with `python3 load.py --reset`.
+sch.db
+sch.db.incoming-*
+
+# Automatic snapshots taken before each upload.
+backups/
+
+__pycache__/
+*.py[cod]
+
+.DS_Store
+*.swp

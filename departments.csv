@@ -1,0 +1,23 @@
+# Subject code -> department mapping. This file is the source of truth.
+#
+# A department may own any number of subject codes; add a row per code.
+# To reassign or add a code, edit this file and re-run:  python3 load.py
+# (Re-running syncs the mapping without needing to reload the spreadsheet.)
+#
+# Any subject code appearing in the data but NOT listed here is EXCLUDED from
+# all department rollups and reported as "unmapped" by the loader. SYSE is
+# deliberately absent -- Systems Engineering is not part of the college SCH
+# accounting. To start counting it, add a row for it here.
+#
+# sort_order controls the department ordering in charts and legends.
+subject,dept_code,dept_name,sort_order
+CE,CE,Civil & Environmental Engineering,1
+EAS,CE,Civil & Environmental Engineering,1
+ENVE,CE,Civil & Environmental Engineering,1
+CS,CS,Computer Science,2
+AI,CS,Computer Science,2
+ECE,ECE,Electrical & Computer Engineering,3
+EE,ECE,Electrical & Computer Engineering,3
+ETM,ETM,Engineering & Technology Management,4
+ME,MME,Mechanical & Materials Engineering,5
+MSE,MME,Mechanical & Materials Engineering,5

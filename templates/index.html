@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCECS Student Credit Hours</title>
+<script src="{{ url_for('static', filename='plotly.min.js') }}"></script>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --line: #e2e5ea;
+    --ink: #1b2230; --muted: #6b7688; --accent: #14562f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    background: var(--accent); color: #fff; padding: 14px 22px;
+    display: flex; align-items: baseline; gap: 14px;
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header span { color: #b9d6c4; font-size: 13px; }
+  .wrap { display: flex; align-items: flex-start; gap: 18px; padding: 18px; }
+  aside {
+    width: 250px; flex: none; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 14px; position: sticky; top: 18px;
+  }
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 14px;
+  }
+  h2 { font-size: 13px; margin: 0 0 10px; text-transform: uppercase;
+       letter-spacing: .05em; color: var(--muted); }
+  aside label.f { display: block; font-size: 12px; font-weight: 600;
+                  color: var(--muted); margin: 14px 0 5px; }
+  aside label.f:first-of-type { margin-top: 0; }
+  select, input[type=text] {
+    width: 100%; padding: 6px 8px; border: 1px solid var(--line);
+    border-radius: 5px; background: #fff; color: var(--ink); font-size: 13px;
+  }
+  .checks { max-height: 190px; overflow-y: auto; border: 1px solid var(--line);
+            border-radius: 5px; padding: 6px 8px; }
+  .checks div { display: flex; align-items: center; gap: 7px; padding: 2px 0; }
+  .checks input { margin: 0; }
+  .checks label { font-size: 13px; cursor: pointer; }
+  .range { display: flex; gap: 8px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+          gap: 12px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line);
+         border-radius: 8px; padding: 12px 14px; }
+  .kpi .v { font-size: 23px; font-weight: 650; letter-spacing: -.02em; }
+  .kpi .l { font-size: 11px; color: var(--muted); text-transform: uppercase;
+            letter-spacing: .05em; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th:nth-child(-n+4), td:nth-child(-n+4) { text-align: left; }
+  th { font-size: 11px; text-transform: uppercase; color: var(--muted);
+       letter-spacing: .04em; position: sticky; top: 0; background: var(--panel); }
+  tbody tr:hover { background: #f0f7f3; }
+  .scroll { max-height: 420px; overflow-y: auto; }
+  .note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  button {
+    width: 100%; padding: 7px; margin-top: 14px; border: 1px solid var(--line);
+    border-radius: 5px; background: #fff; cursor: pointer; font-size: 13px;
+  }
+  button:hover { background: #eef3f0; border-color: var(--accent); }
+  .warn { background: #fff7e6; border-color: #f0d9a8; }
+  .tag { font-size: 10px; text-transform: uppercase; letter-spacing: .04em;
+         background: #e6efe9; color: var(--accent); border-radius: 3px;
+         padding: 1px 5px; margin-left: 5px; vertical-align: 1px; }
+  .modal { display: none; position: fixed; inset: 0; background: rgba(20,28,24,.55);
+           z-index: 50; align-items: flex-start; justify-content: center;
+           padding: 60px 20px; overflow-y: auto; }
+  .modal.open { display: flex; }
+  .sheet { background: var(--panel); border-radius: 10px; padding: 22px;
+           width: 560px; max-width: 100%; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+  .sheet h3 { margin: 0 0 6px; font-size: 16px; }
+  .sheet .muted { color: var(--muted); font-size: 13px; margin: 0 0 4px; }
+  .sheet input[type=file] { width: 100%; font-size: 13px; padding: 8px 0; }
+  .modes div { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; }
+  .modes label { font-size: 13px; }
+  .modes b { font-weight: 650; }
+  .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+  .actions button { width: auto; padding: 8px 18px; margin: 0; }
+  .actions .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .actions .primary:hover { background: #0f3f22; }
+  .actions button:disabled { opacity: .55; cursor: default; }
+  .result { margin-top: 16px; font-size: 13px; display: none; }
+  .result.show { display: block; }
+  .result.err { color: #96242f; background: #fdf0f1; border: 1px solid #f0c4c8;
+                border-radius: 6px; padding: 10px 12px; }
+  .result.ok { background: #f0f7f3; border: 1px solid #cfe4d8;
+               border-radius: 6px; padding: 10px 12px; }
+  .result table { margin-top: 8px; }
+  .result td { padding: 3px 8px 3px 0; border: 0; }
+  .result td:first-child { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>MCECS Student Credit Hours</h1>
+  <span id="subtitle"></span>
+</header>
+
+<div class="wrap">
+<aside>
+  <h2>Filters</h2>
+
+  <label class="f">Metric</label>
+  <select id="metric"></select>
+
+  <label class="f">Break out by</label>
+  <select id="dim"></select>
+
+  <label class="f">Time axis</label>
+  <select id="axis">
+    <option value="ay">Academic year</option>
+    <option value="term">Term</option>
+  </select>
+
+  <label class="f">Chart</label>
+  <select id="chart">
+    <option value="stack">Stacked bar</option>
+    <option value="group">Grouped bar</option>
+    <option value="line">Line</option>
+    <option value="area">Stacked area</option>
+  </select>
+
+  <label class="f">Academic years</label>
+  <div class="range">
+    <select id="ay_from"></select>
+    <select id="ay_to"></select>
+  </div>
+
+  <label class="f">Departments</label>
+  <div class="checks" id="depts"></div>
+
+  <label class="f">Course level</label>
+  <div class="checks" id="levels"></div>
+
+  <label class="f">Search title / course / instructor</label>
+  <input type="text" id="q" placeholder="e.g. algorithms">
+
+  <div class="checks" style="margin-top:14px">
+    <div>
+      <input type="checkbox" id="complete_only">
+      <label for="complete_only">Complete years only</label>
+    </div>
+    <div>
+      <input type="checkbox" id="include_cancelled">
+      <label for="include_cancelled">Include cancelled</label>
+    </div>
+    <div>
+      <input type="checkbox" id="topics_only">
+      <label for="topics_only">Pilot / topics courses only</label>
+    </div>
+  </div>
+
+  <button id="export">Download CSV</button>
+  <button id="reset">Reset filters</button>
+
+  <h2 style="margin-top:22px">Data</h2>
+  <div class="note" id="dataNote"></div>
+  <button id="uploadOpen">Upload new spreadsheet…</button>
+</aside>
+
+<main>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card">
+    <h2 id="mainTitle">Trend</h2>
+    <div id="mainChart" style="height:400px"></div>
+    <div class="note" id="partialNote"></div>
+  </div>
+
+  <div class="card" id="shareCard">
+    <h2>Share of college total</h2>
+    <div id="shareChart" style="height:320px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Courses in current selection</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr>
+          <th>Dept</th><th>Course</th><th>Title</th><th>Level</th>
+          <th>Sections</th><th>Enrollment</th><th>SCH</th>
+        </tr></thead>
+        <tbody id="detailBody"></tbody>
+      </table>
+    </div>
+    <div class="note" id="detailNote"></div>
+  </div>
+</main>
+</div>
+
+<div class="modal" id="uploadModal">
+  <div class="sheet">
+    <h3>Upload a new S0041 export</h3>
+    <p class="muted">
+      The file is ingested through the same pipeline as the command line
+      loader. Your current data is backed up first, and is only swapped out
+      after the new spreadsheet loads successfully.
+    </p>
+
+    <label class="f">Spreadsheet (.xlsx)</label>
+    <input type="file" id="uploadFile" accept=".xlsx">
+
+    <label class="f">Mode</label>
+    <div class="modes">
+      <div>
+        <input type="radio" name="mode" id="modeReplace" value="replace" checked>
+        <label for="modeReplace"><b>Replace</b> — discard all current
+          sections and load only this file.</label>
+      </div>
+      <div>
+        <input type="radio" name="mode" id="modeMerge" value="merge">
+        <label for="modeMerge"><b>Merge</b> — keep current data and add or
+          update sections from this file.</label>
+      </div>
+    </div>
+
+    <div id="tokenRow" style="display:none">
+      <label class="f">Upload token</label>
+      <input type="text" id="uploadToken" placeholder="required by this server">
+    </div>
+
+    <div class="result" id="uploadResult"></div>
+
+    <div class="actions">
+      <button id="uploadCancel">Cancel</button>
+      <button id="uploadGo" class="primary">Upload</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const PALETTE =['#14562f','#2f7ab8','#c9772f','#8b4a9c','#b03a48',
+                 '#4a9c8b','#7a7f2f','#5a6b8c','#a8582f','#3f6b3f'];
+const $ = id => document.getElementById(id);
+let META = null;
+
+const fmt = n => n === null || n === undefined ? '—' : n.toLocaleString();
+
+function params() {
+  const p = new URLSearchParams();
+  p.set('metric', $('metric').value);
+  p.set('dim', $('dim').value);
+  p.set('axis', $('axis').value);
+  p.set('ay_from', $('ay_from').value);
+  p.set('ay_to', $('ay_to').value);
+  document.querySelectorAll('#depts input:checked').forEach(c => p.append('dept', c.value));
+  document.querySelectorAll('#levels input:checked').forEach(c => p.append('level', c.value));
+  if ($('q').value.trim()) p.set('q', $('q').value.trim());
+  if ($('complete_only').checked) p.set('complete_only', '1');
+  if ($('include_cancelled').checked) p.set('include_cancelled', '1');
+  if ($('topics_only').checked) p.set('topics_only', '1');
+  // Keep the legend readable when breaking out by a high-cardinality field.
+  if (['course', 'course_topic', 'instructor', 'subject'].includes($('dim').value)) {
+    p.set('limit', '12');
+  }
+  return p;
+}
+
+// Replace a <select>'s options and pick a default. The API sends metrics and
+// dimensions as JSON objects, whose key order is alphabetical rather than
+// meaningful, so the default is always chosen explicitly.
+function fill(select, pairs, value) {
+  select.innerHTML = '';
+  pairs.forEach(([k, v]) => select.add(new Option(v, k)));
+  if (value !== null && value !== undefined) select.value = value;
+}
+
+function checkboxes(host, items, key, label) {
+  host.innerHTML = '';
+  items.forEach(it => {
+    const value = key ? it[key] : it;
+    const text = label ? label(it) : it;
+    const id = host.id + '-' + value.replace(/\W/g, '');
+    const div = document.createElement('div');
+    div.innerHTML =
+      `<input type="checkbox" id="${id}" value="${value}" checked>` +
+      `<label for="${id}">${text}</label>`;
+    host.appendChild(div);
+  });
+}
+
+async function boot() {
+  META = await (await fetch('/api/meta')).json();
+
+  // boot() re-runs after an upload, so every control is rebuilt from scratch
+  // rather than appended to -- otherwise the year list would double each time.
+  fill($('metric'), Object.entries(META.metrics), 'sch');
+  fill($('dim'), Object.entries(META.dimensions), 'dept');
+  fill($('ay_from'), META.years.map(y => [y.ay, y.label]),
+       META.years.length ? META.years[0].ay : null);
+  fill($('ay_to'), META.years.map(y => [y.ay, y.label]),
+       META.years.length ? META.years[META.years.length - 1].ay : null);
+  $('chart').value = 'stack';
+  $('axis').value = 'ay';
+
+  checkboxes($('depts'), META.departments, 'code', d => `${d.code} — ${d.name}`);
+  checkboxes($('levels'), META.levels);
+  ['complete_only', 'include_cancelled', 'topics_only'].forEach(
+    id => { $(id).checked = false; });
+  $('q').value = '';
+
+  const codes = META.subject_map.length;
+  $('subtitle').textContent =
+    `${codes} subject codes across ${META.departments.length} departments`;
+
+  const span = META.years.length
+    ? `${META.years[0].label} to ${META.years[META.years.length - 1].label}`
+    : 'no data';
+  const backup = META.backups.length
+    ? ` · ${META.backups.length} backup${META.backups.length > 1 ? 's' : ''}`
+    : '';
+  $('dataNote').textContent = `${span}${backup}`;
+  $('tokenRow').style.display = META.upload_protected ? '' : 'none';
+
+  await refresh();
+}
+
+// Bound once, to the sidebar rather than to individual controls: the filter
+// widgets are rebuilt on every boot(), so per-element listeners would be lost
+// on rebuild and stack up on the survivors.
+function wire() {
+  const side = document.querySelector('aside');
+  const debounced = debounce(refresh, 300);
+  side.addEventListener('change', e => {
+    if (e.target.tagName === 'SELECT' || e.target.type === 'checkbox') refresh();
+  });
+  side.addEventListener('input', e => { if (e.target === $('q')) debounced(); });
+  $('export').onclick = () => location = '/api/export.csv?' + params();
+  $('reset').onclick = () => boot();
+  setupUpload();
+}
+
+function setupUpload() {
+  const modal = $('uploadModal'), out = $('uploadResult');
+  const close = () => { modal.classList.remove('open'); };
+
+  $('uploadOpen').onclick = () => {
+    out.className = 'result';
+    out.innerHTML = '';
+    $('uploadGo').disabled = false;
+    $('uploadGo').textContent = 'Upload';
+    modal.classList.add('open');
+  };
+  $('uploadCancel').onclick = close;
+  modal.addEventListener('click', e => { if (e.target === modal) close(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('uploadGo').disabled) close();
+  });
+  if (location.hash === '#upload') $('uploadOpen').click();
+
+  $('uploadGo').onclick = async () => {
+    const file = $('uploadFile').files[0];
+    if (!file) {
+      out.className = 'result show err';
+      out.textContent = 'Choose an .xlsx file first.';
+      return;
+    }
+    const mode = document.querySelector('input[name=mode]:checked').value;
+    if (mode === 'replace' && !confirm(
+        `Replace all current data with "${file.name}"?\n\n`
+        + `The existing database will be backed up first.`)) {
+      return;
+    }
+
+    const body = new FormData();
+    body.append('file', file);
+    body.append('mode', mode);
+    if (META.upload_protected) body.append('token', $('uploadToken').value);
+
+    $('uploadGo').disabled = true;
+    $('uploadGo').textContent = 'Loading…';
+    out.className = 'result show ok';
+    out.textContent = `Ingesting ${file.name}… this can take a minute for a `
+      + `large export. The current data stays live until it succeeds.`;
+
+    try {
+      const res = await fetch('/api/upload', { method: 'POST', body });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      renderUploadResult(data);
+      await boot();                       // repopulate years, redraw charts
+    } catch (err) {
+      out.className = 'result show err';
+      out.textContent = String(err.message || err);
+    } finally {
+      $('uploadGo').disabled = false;
+      $('uploadGo').textContent = 'Upload';
+    }
+  };
+}
+
+function renderUploadResult(d) {
+  const out = $('uploadResult');
+  const rows = [
+    ['File', `${esc(d.filename)} (${d.mode})`],
+    ['Loaded', `${fmt(d.loaded.sections)} sections across `
+               + `${fmt(d.loaded.terms)} terms`],
+    ['Sections', d.before
+        ? `${fmt(d.before.sections)} → ${fmt(d.after.sections)}` : fmt(d.after.sections)],
+    ['SCH', d.before
+        ? `${fmt(d.before.sch)} → ${fmt(d.after.sch)}` : fmt(d.after.sch)],
+    ['Years', d.before
+        ? `${esc(d.before.years)} → ${esc(d.after.years)}` : esc(d.after.years)],
+  ];
+  if (d.after.partial.length) {
+    rows.push(['Incomplete', esc(d.after.partial.join(', '))]);
+  }
+  if (d.after.unmapped.length) {
+    rows.push(['Excluded', d.after.unmapped
+      .map(u => `${esc(u.subject)} (${fmt(u.sections)} sections, unmapped)`)
+      .join(', ')]);
+  }
+  if (d.backup) rows.push(['Backed up', esc(d.backup)]);
+
+  out.className = 'result show ok';
+  out.innerHTML = '<b>Upload complete.</b><table>'
+    + rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')
+    + '</table>';
+}
+
+function debounce(fn, ms) {
+  let t;
+  return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+}
+
+async function refresh() {
+  const query = params().toString();
+  const [data, sum, det] = await Promise.all([
+    fetch('/api/series?' + query).then(r => r.json()),
+    fetch('/api/summary?' + query).then(r => r.json()),
+    fetch('/api/detail?' + query + '&limit=200').then(r => r.json()),
+  ]);
+  drawKpis(sum);
+  drawMain(data);
+  drawShare(data);
+  drawDetail(det);
+}
+
+function drawKpis(s) {
+  const cards = [
+    ['Total SCH', fmt(s.sch)],
+    ['Enrollment', fmt(s.enrollment)],
+    ['Sections', fmt(s.sections)],
+    ['Courses &amp; topics', fmt(s.courses)],
+    ['Avg section size', s.avg_section ?? '—'],
+  ];
+  $('kpis').innerHTML = cards.map(
+    ([l, v]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`
+  ).join('');
+}
+
+// Partial academic years are hatched rather than hidden -- an in-progress year
+// otherwise reads as a sudden collapse in enrollment.
+function patterns(data) {
+  return data.partial.map(p => p ? '/' : '');
+}
+
+function drawMain(data) {
+  // Averages are not additive: stacking them produces a total that means
+  // nothing. Fall back to a side-by-side comparison instead.
+  let mode = $('chart').value;
+  let coerced = false;
+  if (!data.stackable && (mode === 'stack' || mode === 'area')) {
+    mode = mode === 'area' ? 'line' : 'group';
+    coerced = true;
+  }
+  const traces = data.series.map((s, i) => {
+    const color = PALETTE[i % PALETTE.length];
+    if (mode === 'line' || mode === 'area') {
+      return {
+        type: 'scatter', mode: 'lines+markers', name: s.name,
+        x: data.x, y: s.values, line: { color, width: 2 },
+        marker: { color, size: 6 },
+        stackgroup: mode === 'area' ? 'one' : undefined,
+      };
+    }
+    return {
+      type: 'bar', name: s.name, x: data.x, y: s.values,
+      marker: {
+        color,
+        // fillmode 'overlay' keeps `color` as the bar fill and draws the
+        // hatching on top; the default 'replace' would paint the whole bar
+        // in fgcolor, making partial-year bars vanish.
+        pattern: {
+          shape: patterns(data), fillmode: 'overlay',
+          fgcolor: '#fff', size: 6, solidity: .35,
+        },
+      },
+    };
+  });
+
+  $('mainTitle').textContent = `${data.metric_label} by ${data.dim_label}`;
+  Plotly.react('mainChart', traces, {
+    barmode: mode === 'group' ? 'group' : 'stack',
+    margin: { l: 62, r: 16, t: 10, b: 44 },
+    xaxis: { title: data.axis_label, type: 'category' },
+    yaxis: { title: data.metric_label, gridcolor: '#eef0f3', rangemode: 'tozero' },
+    legend: { orientation: 'h', y: -0.18 },
+    paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+    hovermode: 'x unified', font: { size: 12 },
+  }, { displayModeBar: false, responsive: true });
+
+  const notes = [];
+  const partial = data.x.filter((_, i) => data.partial[i]);
+  if (partial.length) {
+    notes.push(
+      `Hatched: ${partial.join(', ')} is an incomplete academic year — `
+      + `not all terms have been reported yet, so totals are not comparable.`);
+  }
+  if (coerced) {
+    notes.push(`${data.metric_label} is an average, so it cannot be stacked — `
+      + `showing series side by side instead.`);
+  }
+  $('partialNote').textContent = notes.join(' ');
+}
+
+function drawShare(data) {
+  if (!data.stackable || data.series.length < 2) {
+    $('shareCard').style.display = 'none';
+    return;
+  }
+  $('shareCard').style.display = '';
+  const traces = data.series.map((s, i) => ({
+    type: 'scatter', mode: 'lines+markers', name: s.name, x: data.x,
+    y: s.values.map((v, j) => data.totals[j] ? 100 * v / data.totals[j] : 0),
+    line: { color: PALETTE[i % PALETTE.length], width: 2 },
+    marker: { size: 6 },
+    hovertemplate: '%{y:.1f}%<extra>%{fullData.name}</extra>',
+  }));
+  Plotly.react('shareChart', traces, {
+    margin: { l: 52, r: 16, t: 10, b: 44 },
+    xaxis: { title: data.axis_label, type: 'category' },
+    yaxis: { title: '% of selection', ticksuffix: '%', gridcolor: '#eef0f3' },
+    legend: { orientation: 'h', y: -0.2 },
+    paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+    hovermode: 'x unified', font: { size: 12 },
+  }, { displayModeBar: false, responsive: true });
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function drawDetail(det) {
+  $('detailBody').innerHTML = det.rows.map(r => `
+    <tr>
+      <td>${esc(r.dept)}</td><td>${esc(r.course)}</td>
+      <td>${esc(r.title)}${r.is_topics ? ' <span class="tag">topic</span>' : ''}</td>
+      <td>${esc(r.level)}</td>
+      <td>${fmt(r.sections)}</td><td>${fmt(r.enrollment)}</td><td>${fmt(r.sch)}</td>
+    </tr>`).join('');
+  const topics = det.rows.filter(r => r.is_topics).length;
+  const notes = [];
+  if (topics) {
+    notes.push(`${topics} of these rows are individual 410/510-style topic `
+      + `offerings, listed separately rather than pooled under one number.`);
+  }
+  if (det.rows.length >= 200) {
+    notes.push('Showing the top 200 rows; use Download CSV for all.');
+  }
+  $('detailNote').textContent = notes.join(' ');
+}
+
+wire();
+boot();
+</script>
+</body>
+</html>
