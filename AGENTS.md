@@ -62,9 +62,12 @@ are the ground truth this pipeline exists to reproduce. If you change a number
 and `verify.py` still passes, the change was safe. If it fails, you have
 either found a real bug or changed a definition — decide which, deliberately.
 
-`verify.py` is pinned to `Course History - S0041.xlsx` specifically. After a
-*different* export is uploaded it will legitimately report differences; that
-is not a regression.
+It ingests the workbook into a **throwaway database** rather than reading
+`sch.db`, so it tests the pipeline and stays valid no matter what has been
+uploaded. `python3 verify.py --db` checks the live database instead, which is
+useful for confirming what is actually being served — but expect it to differ
+whenever a newer or wider export has been loaded, since the pinned workbook
+only covers AY 2021-22 through 2026-27.
 
 ## Architecture
 

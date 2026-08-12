@@ -1,18 +1,29 @@
 #!/usr/bin/env python3
-"""Check the database against the hand-built pivot tables in the spreadsheet.
+"""Check the ingestion pipeline against the hand-built pivots in a workbook.
 
 Sheet3 pivots SCH by raw subject and academic year; Sheet4 does the same by
 department. Both were maintained by hand, so they are the ground truth this
 pipeline has to reproduce before anyone trusts a chart drawn from the database.
 
-    python3 verify.py ["Course History - S0041.xlsx"]
+By default this ingests the workbook into a throwaway database and checks
+that, rather than checking sch.db. That keeps it a regression test of the
+pipeline: it stays meaningful after someone uploads a newer or wider export,
+which legitimately no longer matches this workbook's pivots.
+
+    python3 verify.py                          # pipeline vs the pinned workbook
+    python3 verify.py other-export.xlsx        # ... using a different workbook
+    python3 verify.py --db sch.db              # check the live database instead
 """
 
+import argparse
 import os
+import shutil
 import sqlite3
-import sys
+import tempfile
 
 import openpyxl
+
+import load
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_XLSX = os.path.join(HERE, "Course History - S0041.xlsx")
@@ -69,9 +80,29 @@ def compare(name, expected, actual):
 
 
 def main():
-    xlsx = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_XLSX
-    book = openpyxl.load_workbook(xlsx, read_only=True, data_only=True)
-    conn = sqlite3.connect(DEFAULT_DB)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("xlsx", nargs="?", default=DEFAULT_XLSX)
+    parser.add_argument(
+        "--db", nargs="?", const=DEFAULT_DB, default=None,
+        help="check an existing database instead of a freshly ingested one",
+    )
+    args = parser.parse_args()
+
+    book = openpyxl.load_workbook(args.xlsx, read_only=True, data_only=True)
+
+    tmp_dir = None
+    if args.db:
+        print(f"Checking existing database {os.path.relpath(args.db, HERE)} "
+              f"against {os.path.basename(args.xlsx)}.")
+        conn = sqlite3.connect(args.db)
+    else:
+        # Ingest into a throwaway database so the result reflects the current
+        # pipeline and this workbook alone, whatever sch.db happens to hold.
+        tmp_dir = tempfile.mkdtemp(prefix="sch-verify-")
+        conn = load.open_db(os.path.join(tmp_dir, "verify.db"))
+        load.ingest(conn, [args.xlsx], reset=True)
+        print(f"Ingested {os.path.basename(args.xlsx)} into a temporary "
+              f"database and checking that.")
 
     ok = True
 
@@ -189,9 +220,11 @@ def main():
         print(f"FAIL  row count: spreadsheet {src_rows:,} vs db {db_rows:,}")
 
     conn.close()
+    if tmp_dir:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
     print("\nPASS" if ok else "\nFAILED")
     return 0 if ok else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

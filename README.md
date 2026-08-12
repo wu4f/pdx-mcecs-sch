@@ -121,11 +121,18 @@ recent 10. To roll back, stop the server and copy one over the live database:
 cp backups/sch-20260811-155402.db sch.db
 ```
 
-`verify.py` reconciles against the original spreadsheet, and passes today:
-all 150 pivot cells, enrollment by department and year, the topic split, and
-the 9,543-row count. It compares against `Course History - S0041.xlsx`
-specifically, so after uploading a *different* export it will report
-differences — that is the check working, not a failure.
+`verify.py` reconciles the pipeline against the original spreadsheet, and
+passes: all 150 pivot cells, enrollment by department and year, the topic
+split, and the 9,543-row count. It ingests the workbook into a temporary
+database rather than reading `sch.db`, so it keeps working after you upload a
+newer export. To check what is actually being served instead:
+
+```bash
+python3 verify.py --db          # compare the live sch.db to the workbook
+```
+
+That will report differences once a wider export has been loaded, since the
+pinned workbook only covers AY 2021-22 through 2026-27.
 
 ## Notes
 
