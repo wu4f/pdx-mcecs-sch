@@ -10,3 +10,6 @@ __pycache__/
 
 .DS_Store
 *.swp
+
+# Institutional Banner export: not published in this public repo.
+Course History*.xlsx

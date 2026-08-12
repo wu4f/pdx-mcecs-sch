@@ -16,11 +16,21 @@ manager, no tests directory — correctness is enforced by `verify.py`.
 ## Commands
 
 ```bash
-python3 load.py --reset "Course History - S0041.xlsx"   # rebuild sch.db
-python3 verify.py                                       # MUST print PASS
 python3 app.py                                          # 0.0.0.0:8002
 python3 app.py --host 127.0.0.1 --port 5000             # local only
+python3 load.py --reset <export.xlsx>                   # rebuild sch.db
+python3 verify.py <export.xlsx>                         # MUST print PASS
 ```
+
+**The S0041 export is not in this repository.** It is institutional data and
+the repo is public, so `Course History - S0041.xlsx` is gitignored. A clone
+therefore has no data and no way to run `verify.py` until someone supplies an
+export. Do not assume the file is present; do not commit one if you obtain it.
+
+`app.py` is built to start without it: `ensure_db()` creates an empty database
+with the schema, views and department mapping, and the dashboard renders an
+upload prompt (`#emptyState`) instead of blank charts. Preserve that — the
+cold-start-then-upload path is how the site is expected to be bootstrapped.
 
 Dependencies are `openpyxl` and `flask`, both already importable on this
 machine (Python 3.10, no virtualenv, no install step). Plotly is vendored at
@@ -64,10 +74,14 @@ either found a real bug or changed a definition — decide which, deliberately.
 
 It ingests the workbook into a **throwaway database** rather than reading
 `sch.db`, so it tests the pipeline and stays valid no matter what has been
-uploaded. `python3 verify.py --db` checks the live database instead, which is
-useful for confirming what is actually being served — but expect it to differ
-whenever a newer or wider export has been loaded, since the pinned workbook
-only covers AY 2021-22 through 2026-27.
+uploaded. `python3 verify.py <export.xlsx> --db` checks the live database
+instead, which is useful for confirming what is being served — but expect it
+to differ whenever the loaded export is newer or wider than the workbook you
+compare against.
+
+Because the export is not committed, this check cannot run in a bare clone.
+If you are changing ingestion and have no spreadsheet, say so rather than
+claiming the change is verified.
 
 ## Architecture
 

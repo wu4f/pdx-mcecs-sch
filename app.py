@@ -397,6 +397,17 @@ def make_backup():
     """Copy the live database aside, and prune old copies."""
     if not os.path.exists(DB_PATH):
         return None
+    # Nothing to preserve on a first load, and a snapshot of an empty
+    # database in backups/ is just noise.
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        if conn.execute("SELECT COUNT(*) FROM section").fetchone()[0] == 0:
+            return None
+    except sqlite3.Error:
+        return None                       # unreadable/partial: nothing to save
+    finally:
+        conn.close()
+
     os.makedirs(BACKUP_DIR, exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     dest = os.path.join(BACKUP_DIR, f"sch-{stamp}.db")
@@ -416,6 +427,29 @@ def make_backup():
     )[KEEP_BACKUPS:]:
         os.remove(old)
     return os.path.basename(dest)
+
+
+def ensure_db():
+    """Create or refresh the database so the app can always start.
+
+    A fresh checkout has no sch.db and no spreadsheet -- the export is not
+    committed. Rather than refuse to boot, create an empty but complete
+    database (schema, views, department mapping) so the site comes up and
+    someone can load the first export through the upload dialog.
+
+    Also runs on every start, which keeps the views and the departments.csv
+    mapping current without a separate migration step.
+    """
+    fresh = not os.path.exists(DB_PATH)
+    conn = load.open_db(DB_PATH)
+    try:
+        with conn:
+            load.migrate(conn)
+            load.sync_mapping(conn)
+        sections = conn.execute("SELECT COUNT(*) FROM section").fetchone()[0]
+    finally:
+        conn.close()
+    return fresh, sections
 
 
 def year_span(summary):
@@ -543,11 +577,18 @@ def main():
     parser.add_argument("--debug", action="store_true")
     args = parser.parse_args()
 
-    if not os.path.exists(DB_PATH):
-        raise SystemExit(
-            f"No database at {DB_PATH}. Run: python3 load.py "
-            f'"Course History - S0041.xlsx"'
+    fresh, sections = ensure_db()
+    if fresh:
+        print(f"Created an empty database at {os.path.basename(DB_PATH)}.")
+    if sections == 0:
+        print(
+            "No course data loaded yet. Open the dashboard and use\n"
+            "         'Upload new spreadsheet…' to load an S0041 export,\n"
+            '         or run: python3 load.py "Course History - S0041.xlsx"'
         )
+    else:
+        print(f"Loaded: {sections:,} sections.")
+
     exposed = args.host not in ("127.0.0.1", "localhost")
     if not UPLOAD_TOKEN:
         print("Uploads: NO TOKEN REQUIRED (SCH_UPLOAD_TOKEN is empty).")

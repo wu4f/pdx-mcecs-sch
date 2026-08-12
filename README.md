@@ -6,11 +6,25 @@ sub-sheets and pivot tables in `Course History - S0041.xlsx`.
 
 ## Quick start
 
+The Banner export is **not committed** — it is institutional data and this
+repository is public. So a fresh clone starts empty:
+
 ```bash
-python3 load.py "Course History - S0041.xlsx"   # build sch.db
-python3 verify.py                               # check against the spreadsheet
-python3 app.py                                  # dashboard on 0.0.0.0:8002
+python3 app.py          # creates an empty database, serves on 0.0.0.0:8002
 ```
+
+Then open the dashboard and use **Upload a spreadsheet…** to load an S0041
+export (the upload token is `cspdx`). The charts appear as soon as it
+finishes. Equivalently, if you have the file on the server:
+
+```bash
+python3 load.py "Course History - S0041.xlsx"   # build sch.db directly
+python3 verify.py                               # check against that workbook
+```
+
+`app.py` never refuses to start: if there is no database it creates an empty
+one with the schema, views and department mapping in place, and the dashboard
+shows an upload prompt instead of blank charts.
 
 ## What replaced what
 
@@ -121,11 +135,19 @@ recent 10. To roll back, stop the server and copy one over the live database:
 cp backups/sch-20260811-155402.db sch.db
 ```
 
-`verify.py` reconciles the pipeline against the original spreadsheet, and
-passes: all 150 pivot cells, enrollment by department and year, the topic
-split, and the 9,543-row count. It ingests the workbook into a temporary
-database rather than reading `sch.db`, so it keeps working after you upload a
-newer export. To check what is actually being served instead:
+`verify.py` reconciles the pipeline against a workbook's own pivot tables. It
+needs the spreadsheet, which is not in the repo — point it at whichever export
+you have:
+
+```bash
+python3 verify.py "Course History - S0041.xlsx"
+```
+
+Against the original export it passes on all 150 pivot cells, enrollment by
+department and year, the topic split, and the 9,543-row count. It ingests the
+workbook into a temporary database rather than reading `sch.db`, so it keeps
+working after you upload a newer export. To check what is actually being
+served instead:
 
 ```bash
 python3 verify.py --db          # compare the live sch.db to the workbook
