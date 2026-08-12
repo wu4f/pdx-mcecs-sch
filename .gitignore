@@ -13,3 +13,6 @@ __pycache__/
 
 # Institutional Banner export: not published in this public repo.
 Course History*.xlsx
+
+# Local Claude Code session settings.
+.claude/
